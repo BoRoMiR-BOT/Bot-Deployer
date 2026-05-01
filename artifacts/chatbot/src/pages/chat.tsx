@@ -237,7 +237,7 @@ export default function ChatPage() {
             <div className="w-7 h-7 rounded-full bg-purple-500/20 border border-purple-500/40 flex items-center justify-center">
               <Bot size={14} className="text-purple-400" />
             </div>
-            <span className="font-medium text-white/80 text-sm">AI Assistant</span>
+            <span className="font-medium text-white/80 text-sm">ByteGhost</span>
           </div>
         </div>
 
@@ -249,8 +249,8 @@ export default function ChatPage() {
                 <Bot size={26} className="text-purple-400" />
               </div>
               <div>
-                <h2 className="text-white/80 font-semibold text-lg">How can I help you?</h2>
-                <p className="text-white/30 text-sm mt-1">Ask me anything — I'll answer directly.</p>
+                <h2 className="text-white/80 font-semibold text-lg">ByteGhost</h2>
+                <p className="text-white/30 text-sm mt-1">Întreabă orice. Răspund fără filtre.</p>
               </div>
             </div>
           )}
