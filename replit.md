@@ -4,6 +4,19 @@
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
+## Artifacts
+
+- **API Server** (`/api`) — Express 5 backend with OpenAI chat endpoints
+- **Chatbot** (`/chatbot`) — Dark-themed AI chatbot frontend with streaming responses
+
+## Features
+
+- Persistent conversations stored in PostgreSQL (via Drizzle ORM)
+- Streaming AI responses using Server-Sent Events (SSE)
+- Conversation history sidebar with delete support
+- Uses Replit AI Integrations (OpenAI-compatible, no API key required)
+- System prompt configured for direct, uncensored responses
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces
