@@ -12,13 +12,14 @@ tags:
     description: Health operations
   - name: openai
     description: Chat operations
+  - name: admin
+    description: Admin operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -26,6 +27,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
   /openai/conversations:
     get:
       operationId: listConversations
@@ -57,6 +59,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Conversation"
+
   /openai/conversations/{id}:
     get:
       operationId: getConversation
@@ -90,6 +93,7 @@ paths:
       responses:
         "204":
           description: Deleted
+
   /openai/conversations/{id}/messages:
     post:
       operationId: sendMessage
@@ -109,11 +113,82 @@ paths:
               $ref: "#/components/schemas/SendOpenaiMessageBody"
       responses:
         "200":
-          description: SSE stream of AI response
+          description: SSE stream
           content:
             text/event-stream:
               schema:
                 type: string
+
+  /admin/users:
+    get:
+      operationId: listUsers
+      tags: [admin]
+      summary: List all tracked users
+      responses:
+        "200":
+          description: All users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppUser"
+
+  /admin/users/{userId}:
+    patch:
+      operationId: updateUser
+      tags: [admin]
+      summary: Update user limits or ban status
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserBody"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppUser"
+
+  /admin/settings:
+    get:
+      operationId: getSettings
+      tags: [admin]
+      summary: Get admin settings (system prompt etc)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettings"
+    patch:
+      operationId: updateSettings
+      tags: [admin]
+      summary: Update admin settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateSettingsBody"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminSettings"
+
 components:
   schemas:
     HealthStatus:
@@ -121,8 +196,8 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
+
     Conversation:
       type: object
       properties:
@@ -132,10 +207,8 @@ components:
           type: string
         createdAt:
           type: string
-      required:
-        - id
-        - title
-        - createdAt
+      required: [id, title, createdAt]
+
     ConversationWithMessages:
       type: object
       properties:
@@ -149,11 +222,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Message"
-      required:
-        - id
-        - title
-        - createdAt
-        - messages
+      required: [id, title, createdAt, messages]
+
     Message:
       type: object
       properties:
@@ -168,23 +238,66 @@ components:
           type: string
         createdAt:
           type: string
-      required:
-        - id
-        - conversationId
-        - role
-        - content
-        - createdAt
+      required: [id, conversationId, role, content, createdAt]
+
     CreateConversationBody:
       type: object
       properties:
         title:
           type: string
-      required:
-        - title
+      required: [title]
+
     SendOpenaiMessageBody:
       type: object
       properties:
         content:
           type: string
-      required:
-        - content
+      required: [content]
+
+    AppUser:
+      type: object
+      properties:
+        userId:
+          type: string
+        ip:
+          type: string
+        lastSeen:
+          type: string
+        totalMessages:
+          type: integer
+        todayMessages:
+          type: integer
+        isBanned:
+          type: boolean
+        dailyLimit:
+          type: integer
+        note:
+          type: string
+      required: [userId, ip, lastSeen, totalMessages, todayMessages, isBanned, dailyLimit]
+
+    UpdateUserBody:
+      type: object
+      properties:
+        isBanned:
+          type: boolean
+        dailyLimit:
+          type: integer
+        note:
+          type: string
+
+    AdminSettings:
+      type: object
+      properties:
+        systemPrompt:
+          type: string
+        botName:
+          type: string
+      required: [systemPrompt, botName]
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        systemPrompt:
+          type: string
+        botName:
+          type: string

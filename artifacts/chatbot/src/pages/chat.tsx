@@ -2,7 +2,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useListConversations, useCreateConversation, useGetConversation, useDeleteConversation } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getListConversationsQueryKey, getGetConversationQueryKey } from "@workspace/api-client-react";
-import { Send, Plus, Trash2, MessageSquare, Bot, User, Menu, X } from "lucide-react";
+import { Send, Plus, Trash2, MessageSquare, Bot, User, Menu, X, Settings } from "lucide-react";
+import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 
 interface Message {
@@ -13,6 +14,7 @@ interface Message {
 }
 
 export default function ChatPage() {
+  const [, navigate] = useLocation();
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
   const [input, setInput] = useState("");
   const [streamingMessages, setStreamingMessages] = useState<Message[]>([]);
@@ -239,6 +241,14 @@ export default function ChatPage() {
             </div>
             <span className="font-medium text-white/80 text-sm">ByteGhost</span>
           </div>
+          <div className="flex-1" />
+          <button
+            onClick={() => navigate("/settings")}
+            className="text-white/30 hover:text-white/70 transition-colors p-1.5 rounded-lg hover:bg-white/5"
+            title="Admin Panel"
+          >
+            <Settings size={15} />
+          </button>
         </div>
 
         {/* Messages */}

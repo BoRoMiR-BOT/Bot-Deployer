@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -72,4 +71,64 @@ export const SendMessageParams = zod.object({
 
 export const SendMessageBody = zod.object({
   content: zod.string(),
+});
+
+/**
+ * @summary List all tracked users
+ */
+export const ListUsersResponseItem = zod.object({
+  userId: zod.string(),
+  ip: zod.string(),
+  lastSeen: zod.string(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  note: zod.string().optional(),
+});
+export const ListUsersResponse = zod.array(ListUsersResponseItem);
+
+/**
+ * @summary Update user limits or ban status
+ */
+export const UpdateUserParams = zod.object({
+  userId: zod.coerce.string(),
+});
+
+export const UpdateUserBody = zod.object({
+  isBanned: zod.boolean().optional(),
+  dailyLimit: zod.number().optional(),
+  note: zod.string().optional(),
+});
+
+export const UpdateUserResponse = zod.object({
+  userId: zod.string(),
+  ip: zod.string(),
+  lastSeen: zod.string(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  note: zod.string().optional(),
+});
+
+/**
+ * @summary Get admin settings (system prompt etc)
+ */
+export const GetSettingsResponse = zod.object({
+  systemPrompt: zod.string(),
+  botName: zod.string(),
+});
+
+/**
+ * @summary Update admin settings
+ */
+export const UpdateSettingsBody = zod.object({
+  systemPrompt: zod.string().optional(),
+  botName: zod.string().optional(),
+});
+
+export const UpdateSettingsResponse = zod.object({
+  systemPrompt: zod.string(),
+  botName: zod.string(),
 });

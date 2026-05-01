@@ -45,3 +45,30 @@ export interface CreateConversationBody {
 export interface SendOpenaiMessageBody {
   content: string;
 }
+
+export interface AppUser {
+  userId: string;
+  ip: string;
+  lastSeen: string;
+  totalMessages: number;
+  todayMessages: number;
+  isBanned: boolean;
+  dailyLimit: number;
+  note?: string;
+}
+
+export interface UpdateUserBody {
+  isBanned?: boolean;
+  dailyLimit?: number;
+  note?: string;
+}
+
+export interface AdminSettings {
+  systemPrompt: string;
+  botName: string;
+}
+
+export interface UpdateSettingsBody {
+  systemPrompt?: string;
+  botName?: string;
+}
