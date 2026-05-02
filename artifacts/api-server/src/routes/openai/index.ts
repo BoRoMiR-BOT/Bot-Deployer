@@ -1,65 +1,72 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { conversations, messages, appUsers } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { conversations, messages, authUsers } from "@workspace/db";
+import { eq, desc, and } from "drizzle-orm";
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { CreateConversationBody, SendMessageBody, GetConversationParams, DeleteConversationParams } from "@workspace/api-zod";
 import { z } from "zod";
 import { getSystemPrompt } from "../admin/index";
 
 const router = Router();
 
-async function trackUser(userId: string, ip: string): Promise<{ isBanned: boolean; overLimit: boolean }> {
-  if (!userId) return { isBanned: false, overLimit: false };
-
-  const today = new Date().toISOString().split("T")[0];
-
-  const existing = await db.select().from(appUsers).where(eq(appUsers.userId, userId)).limit(1);
-
-  if (existing.length === 0) {
-    await db.insert(appUsers).values({
-      userId,
-      ip,
-      todayDate: today,
-      todayMessages: 0,
-      totalMessages: 0,
-      isBanned: false,
-      dailyLimit: 0,
-      note: "",
-    }).onConflictDoNothing();
-    return { isBanned: false, overLimit: false };
+async function requireAuth(req: any, res: any): Promise<string | null> {
+  const userId = req.session?.userId;
+  if (!userId) {
+    res.status(401).json({ error: "Not authenticated" });
+    return null;
   }
-
-  const user = existing[0];
-  return {
-    isBanned: user.isBanned,
-    overLimit: user.dailyLimit > 0 && (user.todayDate === today ? user.todayMessages >= user.dailyLimit : false),
-  };
+  return userId;
 }
 
-async function incrementUserMessages(userId: string): Promise<void> {
-  if (!userId) return;
+async function checkUserLimits(userId: string, req: any, res: any): Promise<boolean> {
+  const [user] = await db.select().from(authUsers).where(eq(authUsers.id, userId)).limit(1);
+  if (!user) {
+    res.status(401).json({ error: "User not found" });
+    return false;
+  }
+  if (user.isBanned) {
+    res.status(403).json({ error: "BANNED", message: "Ai fost banat. Contactează adminul. 🚫" });
+    return false;
+  }
+
   const today = new Date().toISOString().split("T")[0];
-  const existing = await db.select().from(appUsers).where(eq(appUsers.userId, userId)).limit(1);
-  if (existing.length === 0) return;
-  const user = existing[0];
   const isSameDay = user.todayDate === today;
-  await db.update(appUsers).set({
-    lastSeen: new Date(),
+  const todayCount = isSameDay ? user.todayMessages : 0;
+
+  if (user.isGuest) {
+    const [limitRow] = await db.select().from(authUsers).where(eq(authUsers.id, userId)).limit(1);
+    const guestLimit = limitRow?.guestDailyLimit ?? 10;
+    if (todayCount >= guestLimit) {
+      res.status(429).json({ error: "GUEST_LIMIT", message: "Ai atins limita de guest. Înregistrează-te pentru mai multe mesaje! 🔓" });
+      return false;
+    }
+  } else if (user.dailyLimit > 0 && todayCount >= user.dailyLimit) {
+    res.status(429).json({ error: "LIMIT", message: "Ai atins limita zilnică. 💤" });
+    return false;
+  }
+
+  return true;
+}
+
+async function incrementMessages(userId: string) {
+  const today = new Date().toISOString().split("T")[0];
+  const [user] = await db.select().from(authUsers).where(eq(authUsers.id, userId)).limit(1);
+  if (!user) return;
+  const isSameDay = user.todayDate === today;
+  await db.update(authUsers).set({
     totalMessages: user.totalMessages + 1,
     todayMessages: isSameDay ? user.todayMessages + 1 : 1,
     todayDate: today,
-  }).where(eq(appUsers.userId, userId));
-}
-
-async function updateUserIp(userId: string, ip: string): Promise<void> {
-  if (!userId) return;
-  await db.update(appUsers).set({ ip, lastSeen: new Date() }).where(eq(appUsers.userId, userId));
+    lastSeen: new Date(),
+  }).where(eq(authUsers.id, userId));
 }
 
 router.get("/conversations", async (req, res) => {
+  const userId = await requireAuth(req, res);
+  if (!userId) return;
   try {
-    const result = await db.select().from(conversations).orderBy(desc(conversations.createdAt));
+    const result = await db.select().from(conversations)
+      .where(and(eq(conversations.userId, userId), eq(conversations.isIncognito, false)))
+      .orderBy(desc(conversations.createdAt));
     res.json(result);
   } catch (err) {
     req.log.error({ err }, "Failed to list conversations");
@@ -68,24 +75,29 @@ router.get("/conversations", async (req, res) => {
 });
 
 router.post("/conversations", async (req, res) => {
+  const userId = await requireAuth(req, res);
+  if (!userId) return;
   try {
-    const body = CreateConversationBody.parse(req.body);
-    const [convo] = await db.insert(conversations).values({ title: body.title }).returning();
+    const body = z.object({ title: z.string(), isIncognito: z.boolean().optional() }).parse(req.body);
+    const [convo] = await db.insert(conversations).values({
+      title: body.title,
+      userId,
+      isIncognito: body.isIncognito ?? false,
+    }).returning();
     res.status(201).json(convo);
   } catch (err) {
-    if (err instanceof z.ZodError) {
-      res.status(400).json({ error: err.errors });
-      return;
-    }
     req.log.error({ err }, "Failed to create conversation");
     res.status(500).json({ error: "Failed to create conversation" });
   }
 });
 
 router.get("/conversations/:id", async (req, res) => {
+  const userId = await requireAuth(req, res);
+  if (!userId) return;
   try {
-    const { id } = GetConversationParams.parse({ id: req.params.id });
-    const [convo] = await db.select().from(conversations).where(eq(conversations.id, id));
+    const id = parseInt(req.params.id, 10);
+    const [convo] = await db.select().from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
     if (!convo) {
       res.status(404).json({ error: "Conversation not found" });
       return;
@@ -93,19 +105,17 @@ router.get("/conversations/:id", async (req, res) => {
     const msgs = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt);
     res.json({ ...convo, messages: msgs });
   } catch (err) {
-    if (err instanceof z.ZodError) {
-      res.status(400).json({ error: err.errors });
-      return;
-    }
     req.log.error({ err }, "Failed to get conversation");
     res.status(500).json({ error: "Failed to get conversation" });
   }
 });
 
 router.delete("/conversations/:id", async (req, res) => {
+  const userId = await requireAuth(req, res);
+  if (!userId) return;
   try {
-    const { id } = DeleteConversationParams.parse({ id: req.params.id });
-    await db.delete(conversations).where(eq(conversations.id, id));
+    const id = parseInt(req.params.id, 10);
+    await db.delete(conversations).where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
     res.status(204).send();
   } catch (err) {
     req.log.error({ err }, "Failed to delete conversation");
@@ -114,38 +124,42 @@ router.delete("/conversations/:id", async (req, res) => {
 });
 
 router.post("/conversations/:id/messages", async (req, res) => {
+  const userId = await requireAuth(req, res);
+  if (!userId) return;
+
+  const canProceed = await checkUserLimits(userId, req, res);
+  if (!canProceed) return;
+
   try {
     const id = parseInt(req.params.id, 10);
-    const body = SendMessageBody.parse(req.body);
+    const body = z.object({ content: z.string() }).parse(req.body);
 
-    const userId = (req.headers["x-user-id"] as string) ?? "";
-    const ip = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ?? req.socket.remoteAddress ?? "";
-
-    if (userId) {
-      const { isBanned, overLimit } = await trackUser(userId, ip);
-      if (isBanned) {
-        res.status(403).json({ error: "BANNED", message: "Ai fost banat. Contact admin." });
-        return;
-      }
-      if (overLimit) {
-        res.status(429).json({ error: "LIMIT", message: "Ai atins limita zilnică de mesaje." });
-        return;
-      }
-      await updateUserIp(userId, ip);
-    }
-
-    const [convo] = await db.select().from(conversations).where(eq(conversations.id, id));
+    const [convo] = await db.select().from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)));
     if (!convo) {
       res.status(404).json({ error: "Conversation not found" });
       return;
     }
 
-    await db.insert(messages).values({ conversationId: id, role: "user", content: body.content });
+    const [user] = await db.select().from(authUsers).where(eq(authUsers.id, userId)).limit(1);
+    const isIncognito = convo.isIncognito;
 
-    const history = await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt);
-    const chatMessages = history.map((m) => ({ role: m.role as "user" | "assistant" | "system", content: m.content }));
+    if (!isIncognito) {
+      await db.insert(messages).values({ conversationId: id, role: "user", content: body.content });
+    }
 
-    const systemPrompt = await getSystemPrompt();
+    const history = isIncognito
+      ? [{ role: "user" as const, content: body.content }]
+      : await db.select().from(messages).where(eq(messages.conversationId, id)).orderBy(messages.createdAt)
+          .then(rows => rows.map(m => ({ role: m.role as "user" | "assistant", content: m.content })));
+
+    let systemPrompt = await getSystemPrompt();
+    if (user?.userMemory) {
+      systemPrompt += `\n\nCe știi despre acest user: ${user.userMemory}`;
+    }
+    if (user?.displayName) {
+      systemPrompt += `\n\nNumel userului este: ${user.displayName}`;
+    }
 
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -155,7 +169,7 @@ router.post("/conversations/:id/messages", async (req, res) => {
     const stream = await openai.chat.completions.create({
       model: "gpt-5.1",
       max_completion_tokens: 8192,
-      messages: [{ role: "system", content: systemPrompt }, ...chatMessages],
+      messages: [{ role: "system", content: systemPrompt }, ...history],
       stream: true,
     });
 
@@ -167,16 +181,15 @@ router.post("/conversations/:id/messages", async (req, res) => {
       }
     }
 
-    await db.insert(messages).values({ conversationId: id, role: "assistant", content: fullResponse });
-    if (userId) await incrementUserMessages(userId);
+    if (!isIncognito) {
+      await db.insert(messages).values({ conversationId: id, role: "assistant", content: fullResponse });
+    }
+
+    await incrementMessages(userId);
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (err) {
-    if (err instanceof z.ZodError) {
-      res.status(400).json({ error: err.errors });
-      return;
-    }
     req.log.error({ err }, "Failed to send message");
     if (!res.headersSent) {
       res.status(500).json({ error: "Failed to send message" });

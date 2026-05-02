@@ -9,9 +9,42 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface AuthUser {
+  id: string;
+  username?: string | null;
+  displayName: string;
+  isAdmin: boolean;
+  isGuest: boolean;
+  isBanned: boolean;
+  dailyLimit: number;
+  guestDailyLimit: number;
+  totalMessages: number;
+  todayMessages: number;
+  userMemory: string;
+}
+
+export interface RegisterBody {
+  username: string;
+  password: string;
+  displayName: string;
+  rememberMe?: boolean;
+}
+
+export interface LoginBody {
+  username: string;
+  password: string;
+  rememberMe?: boolean;
+}
+
+export interface GuestLoginBody {
+  displayName: string;
+}
+
 export interface Conversation {
   id: number;
   title: string;
+  userId?: string | null;
+  isIncognito: boolean;
   createdAt: string;
 }
 
@@ -34,26 +67,31 @@ export interface Message {
 export interface ConversationWithMessages {
   id: number;
   title: string;
+  isIncognito: boolean;
   createdAt: string;
   messages: Message[];
 }
 
 export interface CreateConversationBody {
   title: string;
+  isIncognito?: boolean;
 }
 
 export interface SendOpenaiMessageBody {
   content: string;
 }
 
-export interface AppUser {
+export interface AdminUserEntry {
   userId: string;
+  username?: string | null;
+  displayName: string;
   ip: string;
   lastSeen: string;
   totalMessages: number;
   todayMessages: number;
   isBanned: boolean;
   dailyLimit: number;
+  isGuest: boolean;
   note?: string;
 }
 
@@ -66,9 +104,22 @@ export interface UpdateUserBody {
 export interface AdminSettings {
   systemPrompt: string;
   botName: string;
+  guestMessageLimit: number;
 }
 
 export interface UpdateSettingsBody {
   systemPrompt?: string;
   botName?: string;
+  guestMessageLimit?: number;
+}
+
+export interface AppUser {
+  userId: string;
+  ip: string;
+  lastSeen: string;
+  totalMessages: number;
+  todayMessages: number;
+  isBanned: boolean;
+  dailyLimit: number;
+  note?: string;
 }

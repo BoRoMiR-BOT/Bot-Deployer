@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -9,17 +8,14 @@ servers:
     description: Base API path
 tags:
   - name: health
-    description: Health operations
   - name: openai
-    description: Chat operations
   - name: admin
-    description: Admin operations
+  - name: auth
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
-      summary: Health check
       responses:
         "200":
           description: Healthy
@@ -28,11 +24,88 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
 
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Not authenticated
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterBody"
+      responses:
+        "200":
+          description: Registered and logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+        "401":
+          description: Invalid credentials
+
+  /auth/guest:
+    post:
+      operationId: guestLogin
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestLoginBody"
+      responses:
+        "200":
+          description: Guest session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUser"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      responses:
+        "200":
+          description: Logged out
+
   /openai/conversations:
     get:
       operationId: listConversations
       tags: [openai]
-      summary: List all conversations
       responses:
         "200":
           description: List of conversations
@@ -45,7 +118,6 @@ paths:
     post:
       operationId: createConversation
       tags: [openai]
-      summary: Create a new conversation
       requestBody:
         required: true
         content:
@@ -64,7 +136,6 @@ paths:
     get:
       operationId: getConversation
       tags: [openai]
-      summary: Get a conversation with messages
       parameters:
         - name: id
           in: path
@@ -83,7 +154,6 @@ paths:
     delete:
       operationId: deleteConversation
       tags: [openai]
-      summary: Delete a conversation
       parameters:
         - name: id
           in: path
@@ -98,7 +168,6 @@ paths:
     post:
       operationId: sendMessage
       tags: [openai]
-      summary: Send a message and stream AI response
       parameters:
         - name: id
           in: path
@@ -123,7 +192,6 @@ paths:
     get:
       operationId: listUsers
       tags: [admin]
-      summary: List all tracked users
       responses:
         "200":
           description: All users
@@ -132,13 +200,12 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/AppUser"
+                  $ref: "#/components/schemas/AdminUserEntry"
 
   /admin/users/{userId}:
     patch:
       operationId: updateUser
       tags: [admin]
-      summary: Update user limits or ban status
       parameters:
         - name: userId
           in: path
@@ -157,13 +224,12 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AppUser"
+                $ref: "#/components/schemas/AdminUserEntry"
 
   /admin/settings:
     get:
       operationId: getSettings
       tags: [admin]
-      summary: Get admin settings (system prompt etc)
       responses:
         "200":
           description: Settings
@@ -174,7 +240,6 @@ paths:
     patch:
       operationId: updateSettings
       tags: [admin]
-      summary: Update admin settings
       requestBody:
         required: true
         content:
@@ -198,6 +263,65 @@ components:
           type: string
       required: [status]
 
+    AuthUser:
+      type: object
+      properties:
+        id:
+          type: string
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+        isAdmin:
+          type: boolean
+        isGuest:
+          type: boolean
+        isBanned:
+          type: boolean
+        dailyLimit:
+          type: integer
+        guestDailyLimit:
+          type: integer
+        totalMessages:
+          type: integer
+        todayMessages:
+          type: integer
+        userMemory:
+          type: string
+      required: [id, displayName, isAdmin, isGuest, isBanned, dailyLimit, guestDailyLimit, totalMessages, todayMessages, userMemory]
+
+    RegisterBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        displayName:
+          type: string
+        rememberMe:
+          type: boolean
+      required: [username, password, displayName]
+
+    LoginBody:
+      type: object
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+        rememberMe:
+          type: boolean
+      required: [username, password]
+
+    GuestLoginBody:
+      type: object
+      properties:
+        displayName:
+          type: string
+      required: [displayName]
+
     Conversation:
       type: object
       properties:
@@ -205,9 +329,14 @@ components:
           type: integer
         title:
           type: string
+        userId:
+          type: string
+          nullable: true
+        isIncognito:
+          type: boolean
         createdAt:
           type: string
-      required: [id, title, createdAt]
+      required: [id, title, isIncognito, createdAt]
 
     ConversationWithMessages:
       type: object
@@ -216,13 +345,15 @@ components:
           type: integer
         title:
           type: string
+        isIncognito:
+          type: boolean
         createdAt:
           type: string
         messages:
           type: array
           items:
             $ref: "#/components/schemas/Message"
-      required: [id, title, createdAt, messages]
+      required: [id, title, isIncognito, createdAt, messages]
 
     Message:
       type: object
@@ -245,6 +376,8 @@ components:
       properties:
         title:
           type: string
+        isIncognito:
+          type: boolean
       required: [title]
 
     SendOpenaiMessageBody:
@@ -253,6 +386,65 @@ components:
         content:
           type: string
       required: [content]
+
+    AdminUserEntry:
+      type: object
+      properties:
+        userId:
+          type: string
+        username:
+          type: string
+          nullable: true
+        displayName:
+          type: string
+        ip:
+          type: string
+        lastSeen:
+          type: string
+        totalMessages:
+          type: integer
+        todayMessages:
+          type: integer
+        isBanned:
+          type: boolean
+        dailyLimit:
+          type: integer
+        isGuest:
+          type: boolean
+        note:
+          type: string
+      required: [userId, displayName, ip, lastSeen, totalMessages, todayMessages, isBanned, dailyLimit, isGuest]
+
+    UpdateUserBody:
+      type: object
+      properties:
+        isBanned:
+          type: boolean
+        dailyLimit:
+          type: integer
+        note:
+          type: string
+
+    AdminSettings:
+      type: object
+      properties:
+        systemPrompt:
+          type: string
+        botName:
+          type: string
+        guestMessageLimit:
+          type: integer
+      required: [systemPrompt, botName, guestMessageLimit]
+
+    UpdateSettingsBody:
+      type: object
+      properties:
+        systemPrompt:
+          type: string
+        botName:
+          type: string
+        guestMessageLimit:
+          type: integer
 
     AppUser:
       type: object
@@ -274,30 +466,3 @@ components:
         note:
           type: string
       required: [userId, ip, lastSeen, totalMessages, todayMessages, isBanned, dailyLimit]
-
-    UpdateUserBody:
-      type: object
-      properties:
-        isBanned:
-          type: boolean
-        dailyLimit:
-          type: integer
-        note:
-          type: string
-
-    AdminSettings:
-      type: object
-      properties:
-        systemPrompt:
-          type: string
-        botName:
-          type: string
-      required: [systemPrompt, botName]
-
-    UpdateSettingsBody:
-      type: object
-      properties:
-        systemPrompt:
-          type: string
-        botName:
-          type: string

@@ -7,35 +7,99 @@
  */
 import * as zod from "zod";
 
-/**
- * @summary Health check
- */
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
 
-/**
- * @summary List all conversations
- */
+export const GetMeResponse = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
+  isAdmin: zod.boolean(),
+  isGuest: zod.boolean(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  guestDailyLimit: zod.number(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  userMemory: zod.string(),
+});
+
+export const RegisterBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+  displayName: zod.string(),
+  rememberMe: zod.boolean().optional(),
+});
+
+export const RegisterResponse = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
+  isAdmin: zod.boolean(),
+  isGuest: zod.boolean(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  guestDailyLimit: zod.number(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  userMemory: zod.string(),
+});
+
+export const LoginBody = zod.object({
+  username: zod.string(),
+  password: zod.string(),
+  rememberMe: zod.boolean().optional(),
+});
+
+export const LoginResponse = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
+  isAdmin: zod.boolean(),
+  isGuest: zod.boolean(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  guestDailyLimit: zod.number(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  userMemory: zod.string(),
+});
+
+export const GuestLoginBody = zod.object({
+  displayName: zod.string(),
+});
+
+export const GuestLoginResponse = zod.object({
+  id: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
+  isAdmin: zod.boolean(),
+  isGuest: zod.boolean(),
+  isBanned: zod.boolean(),
+  dailyLimit: zod.number(),
+  guestDailyLimit: zod.number(),
+  totalMessages: zod.number(),
+  todayMessages: zod.number(),
+  userMemory: zod.string(),
+});
+
 export const ListConversationsResponseItem = zod.object({
   id: zod.number(),
   title: zod.string(),
+  userId: zod.string().nullish(),
+  isIncognito: zod.boolean(),
   createdAt: zod.string(),
 });
 export const ListConversationsResponse = zod.array(
   ListConversationsResponseItem,
 );
 
-/**
- * @summary Create a new conversation
- */
 export const CreateConversationBody = zod.object({
   title: zod.string(),
+  isIncognito: zod.boolean().optional(),
 });
 
-/**
- * @summary Get a conversation with messages
- */
 export const GetConversationParams = zod.object({
   id: zod.coerce.number(),
 });
@@ -43,6 +107,7 @@ export const GetConversationParams = zod.object({
 export const GetConversationResponse = zod.object({
   id: zod.number(),
   title: zod.string(),
+  isIncognito: zod.boolean(),
   createdAt: zod.string(),
   messages: zod.array(
     zod.object({
@@ -55,16 +120,10 @@ export const GetConversationResponse = zod.object({
   ),
 });
 
-/**
- * @summary Delete a conversation
- */
 export const DeleteConversationParams = zod.object({
   id: zod.coerce.number(),
 });
 
-/**
- * @summary Send a message and stream AI response
- */
 export const SendMessageParams = zod.object({
   id: zod.coerce.number(),
 });
@@ -73,24 +132,21 @@ export const SendMessageBody = zod.object({
   content: zod.string(),
 });
 
-/**
- * @summary List all tracked users
- */
 export const ListUsersResponseItem = zod.object({
   userId: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
   ip: zod.string(),
   lastSeen: zod.string(),
   totalMessages: zod.number(),
   todayMessages: zod.number(),
   isBanned: zod.boolean(),
   dailyLimit: zod.number(),
+  isGuest: zod.boolean(),
   note: zod.string().optional(),
 });
 export const ListUsersResponse = zod.array(ListUsersResponseItem);
 
-/**
- * @summary Update user limits or ban status
- */
 export const UpdateUserParams = zod.object({
   userId: zod.coerce.string(),
 });
@@ -103,32 +159,32 @@ export const UpdateUserBody = zod.object({
 
 export const UpdateUserResponse = zod.object({
   userId: zod.string(),
+  username: zod.string().nullish(),
+  displayName: zod.string(),
   ip: zod.string(),
   lastSeen: zod.string(),
   totalMessages: zod.number(),
   todayMessages: zod.number(),
   isBanned: zod.boolean(),
   dailyLimit: zod.number(),
+  isGuest: zod.boolean(),
   note: zod.string().optional(),
 });
 
-/**
- * @summary Get admin settings (system prompt etc)
- */
 export const GetSettingsResponse = zod.object({
   systemPrompt: zod.string(),
   botName: zod.string(),
+  guestMessageLimit: zod.number(),
 });
 
-/**
- * @summary Update admin settings
- */
 export const UpdateSettingsBody = zod.object({
   systemPrompt: zod.string().optional(),
   botName: zod.string().optional(),
+  guestMessageLimit: zod.number().optional(),
 });
 
 export const UpdateSettingsResponse = zod.object({
   systemPrompt: zod.string(),
   botName: zod.string(),
+  guestMessageLimit: zod.number(),
 });
